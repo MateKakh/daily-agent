@@ -11,7 +11,7 @@ from . import notify
 from .agent import core
 
 HISTORY = {}      # chat_id -> the conversation with the agent
-MAX_HISTORY = 24  # local models have a small context - keep only recent turns
+MAX_HISTORY = 12  # local models have a small context - keep only recent turns
 _turn_lock = threading.Lock()  # one answer at a time, no interleaved replies
 _agent = None
 

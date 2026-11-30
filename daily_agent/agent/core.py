@@ -50,6 +50,17 @@ def openrouter_client():
 approve_hook = None  # the telegram bot sets this: fn(question) -> True/False.
                      # Without it, sensitive actions are approved in the terminal.
 
+TOOL_RESULT_LIMIT = 4000  # chars fed back to the model - reports would otherwise
+                         # blow the local model's context and it answers nothing
+
+
+def _limit(text, limit=TOOL_RESULT_LIMIT):
+    text = str(text)
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n\n... (truncated - the full text is too long for the model; " \
+           "summarize what you have and point the user to the rest)"
+
 SYSTEM_PROMPT = """You are the user's personal daily-life assistant. You can read their email,
 manage their calendar, store memories, track reminders, and search the web.
 Today's date is {today} ({weekday}).
@@ -145,11 +156,14 @@ class Agent:
 
     def _deep_research(self, args):
         from ..deepresearch import research  # heavy: many searches + LLM rounds
-        return research(args["topic"], rounds=args.get("rounds", 3))
+        report = research(args["topic"], rounds=args.get("rounds", 3))
+        # the full report is already saved as a file - the model only needs the core
+        return _limit(report, 3000) + "\n\n(ask the user to open the saved report file for details)"
 
     def _factcheck(self, args):
         from ..factcheck import check
-        return check(args["draft"], args.get("sources", ""), args.get("constraints", ""))
+        return _limit(check(args["draft"], args.get("sources", ""), args.get("constraints", "")),
+                      3000) + "\n\n(this was cut to the first part - report the findings so far)"
 
     def _save_markdown(self, args):
         return f"Saved as markdown: {save_markdown(args['text'], args.get('name'))}"
@@ -285,7 +299,7 @@ class Agent:
             if not ok:
                 return "The user did NOT approve this action. Do not retry it; ask what to change."
         try:
-            return handlers[name](args)
+            return _limit(handlers[name](args))
         except Exception as e:
             return f"ERROR running {name}: {e}"  # the model sees failures too
 
@@ -308,7 +322,15 @@ class Agent:
             msg = self._complete(messages)
             messages.append(msg)
             if not msg.get("tool_calls"):
-                return (msg.get("content") or "").strip(), messages
+                reply = (msg.get("content") or "").strip()
+                if reply:  # a local model flooded with tool data sometimes
+                    return reply, messages  # returns empty text - never show nothing
+                tool_results = [m["content"] for m in messages
+                                if m.get("role") == "tool" and m.get("content")]
+                if tool_results:  # last resort: give the user the raw result
+                    return ("(the model wrote no summary - raw result)\n\n"
+                            + tool_results[-1][:1500]), messages
+                return "(the model returned an empty answer - try rephrasing)", messages
             for call in msg["tool_calls"]:
                 fn = call["function"]["name"]
                 raw = call["function"].get("arguments", "{}")
