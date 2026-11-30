@@ -25,6 +25,7 @@ models; your data never touches a third party.
 The daemon, once started:
 
 ```
+always on     telegram chat - message your bot, the agent answers with all tools
 every 10 min  email sync
 every 30 min  autoreply drafts      -> Telegram -> [Send positive]/[Send negative]/[Skip]
 every 30 min  mail->calendar router -> Telegram -> [Approve]/[Skip]
@@ -32,7 +33,8 @@ daily 08:00   briefing file (calendar + reminders + fresh mail)
 ```
 
 Nothing is ever sent or created without your tap. Rejected and expired requests
-do nothing - the safe default is always "no".
+do nothing - the safe default is always "no". The bot only answers the chat id
+in your `.env` - strangers who find it get no response.
 
 ## Requirements
 
@@ -81,7 +83,9 @@ fallback file). Connect your real accounts one by one - see **SETUP.md**:
 
 - Gmail (app password) -> real mail, real replies
 - Google Calendar (one JSON file, one browser click) -> real events
-- Telegram (bot token + chat id) -> approvals on your phone
+- Telegram (bot token + chat id) -> approvals on your phone **and full chat:
+  message the bot and the agent answers with all tools** (`/reset` clears the
+  conversation)
 - OpenRouter (API key) -> cloud model alternative
 
 ## Changing the AI model
@@ -113,7 +117,8 @@ daily_agent/
 ├── webscrape.py        stealth scraper + structurer + describer
 ├── analyze.py          website summarizer
 ├── engine.py, jobs.py  background scheduler + jobs
-├── notify.py           Telegram approvals
+├── bot.py              the telegram chat (runs inside the daemon)
+├── notify.py           Telegram approvals + poller
 ├── websearch.py        keyless web search with retry + wikipedia fallback
 ├── cli.py, repl.py    commands and chat
 └── log.py              everything the agent does -> data/agent.log

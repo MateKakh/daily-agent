@@ -82,6 +82,13 @@ Check: `agent telegram` - it validates the token, finds the chat and confirms
 the connection (it also refuses if you accidentally paste the bot's own id as
 the chat id).
 
+**Chatting with it:** once the daemon runs (`agent daemon start`), the bot is
+your agent's chat. Send it any message - "what's in my mail", "remember that
+I hate mornings", "research used car prices" - it answers with all its tools,
+and sensitive actions (creating calendar events) arrive as Allow/Deny buttons.
+`/reset` clears the conversation. Only your chat id is answered; anyone else
+who finds the bot gets silence.
+
 ## 4. OpenRouter (optional cloud model)
 
 The agent runs on local models by default. If you also want a cloud option:

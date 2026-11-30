@@ -6,6 +6,7 @@ saves them into .env and sends a test message.
 """
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -20,6 +21,11 @@ except AttributeError:
     pass
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+PENDING = {}            # message_id -> {"event": Event, "result": 'pos'/'neg'/False/None}
+MESSAGE_HANDLER = None  # set by the bot: fn(message) - runs in its own thread
+POLLER = None           # the running update-reader thread (start_poller)
+_offset = 0             # telegram cursor: every update we read is confirmed, never resent
 
 
 def configured():
@@ -73,51 +79,109 @@ def setup():
         print("Then run this command again.")
 
 
-def send(text):
+def send(text, markdown=False):
     """One-way notification. Never raises: a dead telegram must not kill jobs."""
     if not configured():
         print(f"(telegram not configured) {text[:120]}")
         return
+    payload = {"chat_id": os.getenv("TELEGRAM_CHAT_ID"), "text": text[:4000]}
+    if markdown:
+        payload["parse_mode"] = "Markdown"
     try:
-        _api("sendMessage", {"chat_id": os.getenv("TELEGRAM_CHAT_ID"), "text": text[:4000]})
+        _api("sendMessage", payload)
     except Exception as e:
-        print(f"(telegram send failed: {str(e)[:80]}) - message was: {text[:80]}")
+        if not markdown:
+            print(f"(telegram send failed: {str(e)[:80]}) - message was: {text[:80]}")
+            return
+        try:  # model output often breaks telegram's markdown - send it plain
+            payload.pop("parse_mode")
+            _api("sendMessage", payload)
+        except Exception as e2:
+            print(f"(telegram send failed: {str(e2)[:80]}) - message was: {text[:80]}")
 
 
-def ask(text, timeout_minutes=30):
-    """Send text with Send-positive / Send-negative / Skip buttons and wait.
-    Returns 'pos', 'neg', False (skip) or None (timeout / telegram broken)."""
+def ask(text, timeout_minutes=30, buttons=("Send positive", "Send negative", "Skip")):
+    """Send text with buttons and wait. Returns 'pos', 'neg', False (skip) or
+    None (timeout / telegram broken). The daemon's poller resolves the wait;
+    without it (manual runs) we poll inline."""
     if not configured():
         return None
     try:
         message = _api("sendMessage", {
             "chat_id": os.getenv("TELEGRAM_CHAT_ID"), "text": text[:4000],
             "reply_markup": {"inline_keyboard": [[
-                {"text": "Send positive", "callback_data": "pos"},
-                {"text": "Send negative", "callback_data": "neg"},
-                {"text": "Skip", "callback_data": "skip"}]]}})
+                {"text": buttons[0], "callback_data": "pos"},
+                {"text": buttons[1], "callback_data": "neg"},
+                {"text": buttons[2], "callback_data": "skip"}]]}})
     except Exception as e:
         print(f"(telegram ask failed: {str(e)[:80]}) - treating as unanswered")
         return None
 
+    entry = {"event": threading.Event(), "result": None}
+    mid = message["result"]["message_id"]
+    PENDING[mid] = entry
+    if POLLER and POLLER.is_alive():
+        entry["event"].wait(timeout_minutes * 60)  # the poller calls _dispatch
+    else:
+        _wait_inline(entry, timeout_minutes)  # manual run: read updates ourselves
+    PENDING.pop(mid, None)
+    return entry["result"]
+
+
+def _wait_inline(entry, timeout_minutes):
     deadline = time.time() + timeout_minutes * 60
-    offset = 0  # each update we read is confirmed to Telegram, so it never comes back
-    while time.time() < deadline:
+    while time.time() < deadline and not entry["event"].is_set():
         try:
-            updates = _api("getUpdates", {"timeout": 25, "offset": offset,
-                                          "allowed_updates": ["callback_query"]})
+            updates = _api("getUpdates", {"timeout": 25, "offset": _offset,
+                                          "allowed_updates": ["callback_query", "message"]})
         except Exception:
             time.sleep(3)
             continue
         for update in updates["result"]:
-            offset = update["update_id"] + 1
-            query = update.get("callback_query")
-            if not query:
-                continue
-            try:  # a button from an already-dead question: stop its spinner, move on
-                _api("answerCallbackQuery", {"callback_query_id": query["id"]})
-            except Exception:
-                pass
-            if query["message"]["message_id"] == message["result"]["message_id"]:
-                return query["data"] if query["data"] in ("pos", "neg") else False
-    return None
+            _dispatch(update)
+        if entry["event"].is_set():
+            break
+
+
+def _dispatch(update):
+    """Route one telegram update: button taps resolve pending asks,
+    text messages go to the bot's chat handler (its own thread)."""
+    global _offset
+    _offset = update["update_id"] + 1  # confirmed - telegram never sends it again
+    query = update.get("callback_query")
+    if query:
+        try:
+            _api("answerCallbackQuery", {"callback_query_id": query["id"]})
+        except Exception:
+            pass  # already answered once - fine
+        entry = PENDING.get(query["message"]["message_id"])
+        if entry is not None:
+            entry["result"] = query["data"] if query["data"] in ("pos", "neg") else False
+            entry["event"].set()
+        return
+    message = update.get("message") or update.get("edited_message")
+    if message and MESSAGE_HANDLER:
+        threading.Thread(target=MESSAGE_HANDLER, args=(message,), daemon=True).start()
+
+
+def start_poller():
+    """Start the background update reader. Call once when the daemon starts;
+    buttons and telegram chat only work while it is running."""
+    global POLLER
+    if not configured() or (POLLER and POLLER.is_alive()):
+        return False
+    POLLER = threading.Thread(target=_poll_loop, daemon=True)
+    POLLER.start()
+    return True
+
+
+def _poll_loop():
+    while True:
+        try:
+            updates = _api("getUpdates", {"timeout": 25, "offset": _offset,
+                                          "allowed_updates": ["callback_query", "message"]})
+        except Exception:
+            time.sleep(3)  # telegram hiccup or nothing configured - keep breathing
+            continue
+        for update in updates["result"]:
+            _dispatch(update)

@@ -12,7 +12,7 @@ usage: python -m daily_agent <command>
   factcheck            paste AI text - get a hallucination report
   autoreply            draft replies to unread mail (asks before sending)
   route                check new mail for appointments -> calendar (asks first)
-  telegram             connect YOUR telegram (paste token + chat id)
+  telegram             connect YOUR telegram (token + chat id), then chat with the bot
   knowledge <file>     add a text file to the knowledge base
   daemon start|stop|status|run   background automation engine (run = foreground)
   runs [--failed]       job history

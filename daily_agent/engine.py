@@ -105,6 +105,8 @@ class Engine:
         return {"id": run_id, "status": status, "details": details, "error": error}
 
     def loop(self):
+        from . import bot
+        bot.start()  # telegram chat + approval buttons live in this process
         print(f"engine loop started - jobs: {', '.join(self.jobs)}")
         while True:
             for name in self.due_jobs():

@@ -47,6 +47,9 @@ def openrouter_client():
         raise RuntimeError("Add a valid OPENROUTER_API_KEY to .env (it starts with 'sk-')")
     return OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
 
+approve_hook = None  # the telegram bot sets this: fn(question) -> True/False.
+                     # Without it, sensitive actions are approved in the terminal.
+
 SYSTEM_PROMPT = """You are the user's personal daily-life assistant. You can read their email,
 manage their calendar, store memories, track reminders, and search the web.
 Today's date is {today} ({weekday}).
@@ -271,11 +274,16 @@ class Agent:
         from ..log import log
         log("tool:", name, args)
         if name in self.SENSITIVE:
-            print(f"\n  *** SENSITIVE ACTION ***  {name}")
-            print(f"  arguments: {json.dumps(args, ensure_ascii=False)}")
-            if input("  Approve? [y/N]: ").strip().lower() != "y":
+            question = f"{name} {json.dumps(args, ensure_ascii=False)}"
+            if approve_hook:  # telegram bot mode: approval by buttons, not input()
+                ok = approve_hook(question) is True
+            else:
+                print(f"\n  *** SENSITIVE ACTION ***  {name}")
+                print(f"  arguments: {question}")
+                ok = input("  Approve? [y/N]: ").strip().lower() == "y"
+                print()
+            if not ok:
                 return "The user did NOT approve this action. Do not retry it; ask what to change."
-            print()
         try:
             return handlers[name](args)
         except Exception as e:
