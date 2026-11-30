@@ -35,11 +35,12 @@ def extract_appointment(mail):
 
 def conflicts(event, upcoming_events):
     """Same-day clash check against what's already in the calendar."""
-    start = datetime.fromisoformat(event["start"])
+    # emails carry local wall times (naive), Google returns aware ones - compare both naive
+    start = datetime.fromisoformat(event["start"]).replace(tzinfo=None)
     hits = []
     for e in upcoming_events:
         try:
-            other = datetime.fromisoformat(e["start"])
+            other = datetime.fromisoformat(e["start"]).replace(tzinfo=None)
         except (ValueError, KeyError):
             continue
         if start.date() == other.date() and abs((start - other).total_seconds()) < 7200:

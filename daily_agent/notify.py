@@ -101,17 +101,23 @@ def ask(text, timeout_minutes=30):
         return None
 
     deadline = time.time() + timeout_minutes * 60
+    offset = 0  # each update we read is confirmed to Telegram, so it never comes back
     while time.time() < deadline:
         try:
-            updates = _api("getUpdates", {"timeout": 25, "allowed_updates": ["callback_query"]})
+            updates = _api("getUpdates", {"timeout": 25, "offset": offset,
+                                          "allowed_updates": ["callback_query"]})
         except Exception:
             time.sleep(3)
             continue
         for update in updates["result"]:
+            offset = update["update_id"] + 1
             query = update.get("callback_query")
             if not query:
                 continue
-            _api("answerCallbackQuery", {"callback_query_id": query["id"]})
+            try:  # a button from an already-dead question: stop its spinner, move on
+                _api("answerCallbackQuery", {"callback_query_id": query["id"]})
+            except Exception:
+                pass
             if query["message"]["message_id"] == message["result"]["message_id"]:
                 return query["data"] if query["data"] in ("pos", "neg") else False
     return None
