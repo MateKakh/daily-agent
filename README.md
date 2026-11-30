@@ -47,7 +47,7 @@ in your `.env` - strangers who find it get no response.
 
 ```bash
 # 1. get the code
-git clone <your-repo-url> daily-agent     # or download and unzip
+git clone https://github.com/MateKakh/daily-agent.git     # or download and unzip
 cd daily-agent
 
 # 2. python environment
@@ -58,30 +58,22 @@ python -m venv .venv
 # 3. the browser for scraping
 .venv\Scripts\playwright install chromium
 
-# 4. the local AI models (one-time, ~7 GB download)
+# 4. the local AI models, that I built this agent on(one-time, ~7 GB download)
 ollama pull qwen3.5:9b
-ollama pull nomic-embed-text
+ollama pull nomic-embed-text:latest
 
 # 5. your settings file
 copy .env.example .env      # Windows    (Linux/macOS: cp .env.example .env)
 ```
 
-On Windows you can now use the launcher everywhere:
+run .venv/bin/python -m daily_agent help at first
 
-```
-agent chat
-```
-
-On Linux/macOS use the venv python directly:
-
-```
 .venv/bin/python -m daily_agent chat
 ```
 
-Works immediately with **no accounts at all** (simulated mail, local calendar
-fallback file). Connect your real accounts one by one - see **SETUP.md**:
+Works immediately. Connect your real accounts one by one - see **SETUP.md**:
 
-- Gmail (app password) -> real mail, real replies
+- Gmail (app password) -> mail, replies
 - Google Calendar (one JSON file, one browser click) -> real events
 - Telegram (bot token + chat id) -> approvals on your phone **and full chat:
   message the bot and the agent answers with all tools** (`/reset` clears the
