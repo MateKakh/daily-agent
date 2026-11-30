@@ -133,3 +133,7 @@ folder and your assistant moves to a new machine intact.
 Mail, memory and logs stay on your disk. Web search and scraping touch only the
 pages you ask about. If you switch `PROVIDER=cloud` (OpenRouter), chat content
 leaves your machine - that is the only case where it does.
+
+**Sharing the project:** use git (`git push`) only. Never share a zip of your
+working folder - it would include `.env` and `daily_agent/data/`, which hold
+your passwords, tokens, mail memory and Google credentials. Git excludes them.
