@@ -1,0 +1,19 @@
+# secrets - never commit
+.env
+
+# IDE settings (PyCharm/IntelliJ creates these automatically)
+.idea/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# local data: memory, credentials, briefings, checkpoints, logs
+daily_agent/data/
+
+# OAuth client files (can also be named client_secret*.json anywhere)
+client_secret*.json
+
+# scratch
+*.log

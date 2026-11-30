@@ -1,0 +1,129 @@
+"""Email auto-responder: read new mail, classify, draft from the knowledge
+base, review, then ask before sending - in the terminal or on Telegram."""
+import json
+import time
+import re
+
+import requests
+
+from . import config, notify
+from .email import fetcher
+from .memory.store import Store
+
+OLLAMA = "http://localhost:11434"
+MODEL = "qwen3.5:9b"  # any name from `ollama list`
+
+WRITER_PROMPT = """You are an expert at answering emails. Based on the email and the known
+information, write TWO versions of a reply: a positive one (accepting, confirming, agreeing)
+and a negative one (politely declining). Each version must be professional and under 100
+words. Use only what the known information says - do not invent facts.
+Respond with JSON only: {"positive": "...", "negative": "..."}"""
+
+REVIEWER_PROMPT = """You review emails before they are sent. Structure the text so it is ready to
+send. Plain text with simple line breaks; keep it under 100 words. Output only
+the final email text, nothing else."""
+
+
+def chat(system, user):
+    r = requests.post(f"{OLLAMA}/api/chat", json={
+        "model": MODEL, "stream": False, "think": False,
+        "options": {"num_ctx": 16_384, "temperature": 0.2, "num_predict": 500},
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": user}]}, timeout=300)
+    r.raise_for_status()
+    return r.json()["message"]["content"]
+
+
+def should_reply(mail):
+    """True if the mail asks a question or requests something."""
+    raw = chat("You classify emails. Reply with JSON only.",
+               f"From: {mail.from_addr}\nSubject: {mail.subject}\n\n{mail.body[:1500]}\n\n"
+               'Does this email need a reply (a question or a request)? '
+               'JSON only: {"reply": true, "reason": "one sentence"}')
+    try:
+        return json.loads(raw).get("reply", False)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", raw, flags=re.S)
+        try:
+            return json.loads(match.group(0)).get("reply", False)
+        except (AttributeError, json.JSONDecodeError):
+            return False
+
+
+def draft_reply(mail, store):
+    """Two drafts grounded in everything the agent knows: positive and negative."""
+    knowledge = store.search(f"{mail.subject} {mail.body[:300]}", k=5)
+    context = "\n\n".join(f"- {h['title']}: {h['content'][:300]}" for h in knowledge) or "(none)"
+    raw = chat(WRITER_PROMPT,
+               f"Email to answer:\nFrom: {mail.from_addr}\nSubject: {mail.subject}\n\n"
+               f"{mail.body[:2000]}\n\nKnown information:\n{context}")
+    try:
+        versions = json.loads(raw)
+        positive = versions.get("positive") or raw
+        negative = versions.get("negative") or "(no negative version)"
+    except json.JSONDecodeError:
+        positive, negative = raw, "(no negative version)"
+    return positive.strip(), negative.strip()
+
+
+def run_autoreply(headless=False):
+    """The whole flow over unread mail. Sends only after approval - which in
+    headless mode (daemon) arrives as a tap on Telegram."""
+    lock = config.DATA_DIR / "autoreply.lock"
+    if lock.exists() and (time.time() - lock.stat().st_mtime) < 2400:
+        return "another autoreply run is already active"  # one poller, ever
+    lock.write_text("running")
+
+    store = Store()
+    mails = (fetcher.fetch_simulated() if not config.email_configured()
+             else fetcher.fetch_unread())
+    drafted, sent, skipped = 0, 0, 0
+
+    try:
+        for mail in mails:
+            if store.exists("replied", mail.uid):  # handled in an earlier run
+                continue
+            if not should_reply(mail):
+                store.add_mail(mail)  # remember its content
+                store.mark("replied", mail.uid)
+                skipped += 1
+                continue
+            positive, negative = draft_reply(mail, store)
+            positive = chat(REVIEWER_PROMPT, positive)   # polish both versions
+            negative = chat(REVIEWER_PROMPT, negative)
+            drafted += 1
+            if not config.email_configured():
+                print(f"--- {mail.subject}\n    (gmail not configured - draft only)\n"
+                      f"    POSITIVE: {positive}\n    NEGATIVE: {negative}\n")
+                store.mark("replied", mail.uid)
+                continue
+
+            question = (f"Reply to: {mail.subject}\nFrom: {mail.from_addr}\n\n"
+                        f"👍 POSITIVE VERSION:\n{positive}\n\n"
+                        f"👎 NEGATIVE VERSION:\n{negative}")
+            if headless:  # daemon: ask on Telegram, give up after the timeout
+                choice = notify.ask(question)
+                if choice is None:
+                    notify.send(f"⌛ Nobody answered for '{mail.subject}' - skipped.")
+            else:        # terminal
+                print(question)
+                answer = input("    Send positive (p), negative (n) or skip (Enter)? ").strip().lower()
+                choice = "pos" if answer == "p" else ("neg" if answer == "n" else False)
+            if choice:
+                draft = positive if choice == "pos" else negative
+                fetcher.send_mail(mail.from_addr, f"Re: {mail.subject}", draft)
+                sent += 1
+                from .log import log
+                log("autoreply sent:", f"Re: {mail.subject} -> {mail.from_addr}",
+                    "(negative version)" if choice == "neg" else "(positive version)")
+                notify.send(f"✅ Reply sent to {mail.from_addr}: Re: {mail.subject}")
+            store.add_mail(mail)          # remember content
+            store.mark("replied", mail.uid)  # and never draft twice
+
+        return f"{len(mails)} mail: {drafted} drafted, {sent} sent, {skipped} skipped"
+    finally:
+        lock.unlink()  # release the lock no matter how the run ends
+
+
+if __name__ == "__main__":
+    print(run_autoreply())
