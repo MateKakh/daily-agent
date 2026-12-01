@@ -187,12 +187,15 @@ def start_poller():
 
 
 def _poll_loop():
+    cycle = 0
     while True:
+        cycle += 1
         try:
             # no allowed_updates here ON PURPOSE: mixing getUpdates calls with
             # different parameter sets makes telegram answer 409 conflicts
             updates = _api("getUpdates", {"timeout": 25, "offset": _offset})
         except Exception as e:
+            print(f"(poller cycle {cycle}: FAILED {type(e).__name__}: {str(e)[:90]})")
             if "409" in str(e):  # another getUpdates poller is stealing updates
                 print("(poller: 409 conflict - waiting for the other session to expire)")
                 from .log import log
@@ -201,6 +204,8 @@ def _poll_loop():
                 continue
             time.sleep(3)  # telegram hiccup or nothing configured - keep breathing
             continue
+        if cycle <= 3 or updates["result"]:
+            print(f"(poller cycle {cycle}: ok, {len(updates['result'])} updates)")
         for update in updates["result"]:
             try:
                 _dispatch(update)  # one bad update must never kill the poller

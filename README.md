@@ -11,7 +11,7 @@ models; your data never touches a third party.
 |---|---|
 | `agent chat` | talk to the main agent (14 tools: mail, calendar, memory, reminders, web, research, factcheck) |
 | `agent digest` | morning routine: fetch mail -> classify -> propose events -> you approve -> digest file |
-| `agent autoreply` | drafts replies to unread mail (positive + negative versions), you pick |
+| `agent autoreply` | for each new mail: summary + calendar availability + positive/negative drafts on Telegram, you pick |
 | `agent route` | checks new mail for appointments, proposes calendar events |
 | `agent analyze <url>` | summarizes any website |
 | `agent scrape <url>` | extracts structured data from any website (stealth browser) |
@@ -27,7 +27,7 @@ The daemon, once started:
 ```
 always on     telegram chat - message your bot, the agent answers with all tools
 every 10 min  email sync
-every 30 min  autoreply drafts      -> Telegram -> [Send positive]/[Send negative]/[Skip]
+every 30 min  new mail -> summary + calendar check + 2 draft replies -> [Send positive]/[Send negative]/[Skip]
 every 30 min  mail->calendar router -> Telegram -> [Approve]/[Skip]
 daily 08:00   briefing file (calendar + reminders + fresh mail)
 ```

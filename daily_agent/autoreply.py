@@ -30,10 +30,6 @@ SIGN_OFF = re.compile(  # stripped even if the model adds one despite the prompt
 def strip_sign_off(text):
     return SIGN_OFF.sub("", text).rstrip()
 
-REVIEWER_PROMPT = """You review emails before they are sent. Structure the text so it is ready to
-send. Plain text with simple line breaks; keep it under 100 words. Output only
-the final email text, nothing else."""
-
 
 def chat(system, user):
     r = requests.post(f"{OLLAMA}/api/chat", json={
@@ -45,23 +41,35 @@ def chat(system, user):
     return r.json()["message"]["content"]
 
 
-def should_reply(mail):
-    """True if the mail asks a question or requests something."""
-    raw = chat("You classify emails. A reply IS needed if the mail asks a question, "
-               "invites the user somewhere, asks if they are free/available, or requests "
-               "any action or confirmation. A reply is NOT needed for newsletters, "
-               "notifications, invoices or marketing. Reply with JSON only.",
+def analyze_mail(mail):
+    """One LLM look at a new mail: a short summary + does it need a reply."""
+    raw = chat("You analyze emails. Reply with JSON only.",
                f"From: {mail.from_addr}\nSubject: {mail.subject}\n\n{mail.body[:1500]}\n\n"
-               'Does this email need a reply? '
-               'JSON only: {"reply": true, "reason": "one sentence"}')
+               "Summarize this email in 1-2 short sentences and decide if it needs a reply "
+               "(a question, an invitation, or a request counts; newsletters do not). "
+               'JSON only: {"summary": "...", "needs_reply": true}')
     try:
-        return json.loads(raw).get("reply", False)
+        data = json.loads(raw)
     except json.JSONDecodeError:
         match = re.search(r"\{.*\}", raw, flags=re.S)
         try:
-            return json.loads(match.group(0)).get("reply", False)
+            data = json.loads(match.group(0))
         except (AttributeError, json.JSONDecodeError):
-            return False
+            return "", True  # analysis failed: treat it as needing a reply
+    return data.get("summary", ""), bool(data.get("needs_reply"))
+
+
+def availability_line(mail):
+    """Free or busy at the date this mail talks about, from the real calendar."""
+    from .calendar import manager as calendar
+    from .emailcal import conflicts, extract_appointment
+    event = extract_appointment(mail)
+    if not event:
+        return ""  # no date or time mentioned in this mail
+    clashes = conflicts(event, calendar.upcoming(30))
+    if clashes:
+        return f"📅 Calendar at {event['start']}: BUSY - clashes with: {', '.join(clashes)}"
+    return f"📅 Calendar at {event['start']}: you are FREE"
 
 
 def draft_reply(mail, store):
@@ -113,24 +121,26 @@ def run_autoreply(headless=False):
         for mail in mails:
             if store.exists("replied", mail.uid):  # handled in an earlier run
                 continue
-            if not should_reply(mail):
+            summary, needs_reply = analyze_mail(mail)
+            if not needs_reply:
+                notify.send(f"📬 {mail.subject}\n📝 {summary or '(no summary)'} - no reply needed.")
                 store.add_mail(mail)  # remember its content
                 store.mark("replied", mail.uid)
                 skipped += 1
                 continue
             positive, negative = draft_reply(mail, store)
-            positive = chat(REVIEWER_PROMPT, positive)   # polish both versions
-            negative = chat(REVIEWER_PROMPT, negative)
+            cal_line = availability_line(mail)
+            question = (f"📬 New mail: {mail.subject}\nFrom: {mail.from_addr}\n\n"
+                        f"📝 Summary: {summary or mail.subject}\n"
+                        f"{cal_line}\n\n"
+                        f"👍 POSITIVE VERSION:\n{positive}\n\n"
+                        f"👎 NEGATIVE VERSION:\n{negative}")
             drafted += 1
             if not config.email_configured():
                 print(f"--- {mail.subject}\n    (gmail not configured - draft only)\n"
                       f"    POSITIVE: {positive}\n    NEGATIVE: {negative}\n")
                 store.mark("replied", mail.uid)
                 continue
-
-            question = (f"Reply to: {mail.subject}\nFrom: {mail.from_addr}\n\n"
-                        f"👍 POSITIVE VERSION:\n{positive}\n\n"
-                        f"👎 NEGATIVE VERSION:\n{negative}")
             decision = False  # did the user actually answer?
             if headless:  # daemon: ask on Telegram, give up after the timeout
                 choice = notify.ask(question)
