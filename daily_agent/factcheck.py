@@ -1,7 +1,4 @@
 """Hallucination detector: a second-opinion validator for AI-generated text. credit: https://github.com/toddmaustin/research-prompts/blob/main/hallucination-detector/hallucination-detector.prompt"""
-from openai import OpenAI
-
-client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 
 SYSTEM_PROMPT = """ROLE
 You are my Hallucination Detector (second-opinion validator).

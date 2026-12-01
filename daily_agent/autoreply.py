@@ -70,7 +70,7 @@ def run_autoreply(headless=False):
     """The whole flow over unread mail. Sends only after approval - which in
     headless mode (daemon) arrives as a tap on Telegram."""
     lock = config.DATA_DIR / "autoreply.lock"
-    if lock.exists() and (time.time() - lock.stat().st_mtime) < 2400:
+    if lock.exists() and (time.time() - lock.stat().st_mtime) < 2400:  # 40 min
         return "another autoreply run is already active"  # one poller, ever
     lock.write_text("running")
 

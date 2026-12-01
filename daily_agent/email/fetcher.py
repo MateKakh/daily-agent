@@ -67,13 +67,13 @@ def fetch_unread(limit=25):
         conn.logout()
 
 
-def send_mail(to, subject, body_html):
-    """Send an email through Gmail SMTP. Requires .env credentials."""
+def send_mail(to, subject, body):
+    """Send a plain-text email through Gmail SMTP. Requires .env credentials."""
     import smtplib
     from email.mime.text import MIMEText
 
     from .. import config
-    msg = MIMEText(body_html, "html")
+    msg = MIMEText(body, "plain")
     msg["Subject"] = subject
     msg["From"] = config.GMAIL_ADDRESS
     msg["To"] = to

@@ -16,14 +16,6 @@ If it includes news or announcements, then summarize these too.
 """
 
 
-def messages_for(website_text):
-    """Message list for the LLM."""
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt_prefix + website_text}
-    ]
-
-
 def summarize(url):
     """Fetch and summarize a website using the local Ollama."""
     page = scraper_agent(url)

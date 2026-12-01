@@ -14,7 +14,7 @@ from ..email import fetcher
 from ..memory.store import Store
 
 store = Store()
-THINK = re.compile(r"<" + "think>" + ".*?" + "</" + "think>", flags=re.S)
+THINK = re.compile(r"<think.*?</think\s*>", flags=re.S)  # some models leak their reasoning
 
 
 def chat(prompt):
