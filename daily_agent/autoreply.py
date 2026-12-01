@@ -19,6 +19,9 @@ WRITER_PROMPT = """You are an expert at answering emails. Based on the email and
 information, write TWO versions of a reply: a positive one (accepting, confirming, agreeing)
 and a negative one (politely declining). Each version must be professional and under 100
 words. Use only what the known information says - do not invent facts.
+If a calendar status is provided, respect it: when the user is FREE, the positive version
+accepts the proposed time; when the user is BUSY, the positive version must offer a
+different time instead of accepting the clashing one.
 End with the last sentence - NO sign-off like "Best regards", "Kind regards", "Sincerely"
 or a name. Respond with JSON only: {"positive": "...", "negative": "..."}"""
 
@@ -72,10 +75,12 @@ def availability_line(mail):
     return f"📅 Calendar at {event['start']}: you are FREE"
 
 
-def draft_reply(mail, store):
-    """Two drafts grounded in everything the agent knows: positive and negative."""
+def draft_reply(mail, store, calendar_info=""):
+    """Two drafts grounded in the knowledge base and the user's calendar status."""
     knowledge = store.search(f"{mail.subject} {mail.body[:300]}", k=5)
     context = "\n\n".join(f"- {h['title']}: {h['content'][:300]}" for h in knowledge) or "(none)"
+    if calendar_info:
+        context += f"\n\nCalendar status: {calendar_info}"
     raw = chat(WRITER_PROMPT,
                f"Email to answer:\nFrom: {mail.from_addr}\nSubject: {mail.subject}\n\n"
                f"{mail.body[:2000]}\n\nKnown information:\n{context}")
@@ -128,8 +133,8 @@ def run_autoreply(headless=False):
                 store.mark("replied", mail.uid)
                 skipped += 1
                 continue
-            positive, negative = draft_reply(mail, store)
             cal_line = availability_line(mail)
+            positive, negative = draft_reply(mail, store, calendar_info=cal_line)
             question = (f"📬 New mail: {mail.subject}\nFrom: {mail.from_addr}\n\n"
                         f"📝 Summary: {summary or mail.subject}\n"
                         f"{cal_line}\n\n"
