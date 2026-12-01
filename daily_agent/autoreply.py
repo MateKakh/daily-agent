@@ -1,6 +1,8 @@
 """Email auto-responder: read new mail, classify, draft from the knowledge
 base, review, then ask before sending - in the terminal or on Telegram."""
 import json
+import os
+import subprocess
 import time
 import re
 
@@ -78,13 +80,29 @@ def draft_reply(mail, store):
     return strip_sign_off(positive).strip(), strip_sign_off(negative).strip()
 
 
+def _lock_held_by_live_process(lock):
+    """True if the process that wrote the lock still exists. A run killed by a
+    daemon restart leaves its lock behind - that orphan must not block runs."""
+    try:
+        pid = int(lock.read_text().strip())
+    except (ValueError, OSError):
+        return True  # unreadable: assume held, the age check is the fallback
+    try:
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"],
+                             capture_output=True, timeout=10).stdout.decode()
+    except Exception:
+        return True  # tasklist unavailable (non-windows): assume held
+    return str(pid) in out
+
+
 def run_autoreply(headless=False):
     """The whole flow over unread mail. Sends only after approval - which in
     headless mode (daemon) arrives as a tap on Telegram."""
     lock = config.DATA_DIR / "autoreply.lock"
-    if lock.exists() and (time.time() - lock.stat().st_mtime) < 2400:  # 40 min
+    if (lock.exists() and (time.time() - lock.stat().st_mtime) < 2400  # 40 min
+            and _lock_held_by_live_process(lock)):
         return "another autoreply run is already active"  # one poller, ever
-    lock.write_text("running")
+    lock.write_text(str(os.getpid()))
 
     store = Store()
     mails = (fetcher.fetch_simulated() if not config.email_configured()
