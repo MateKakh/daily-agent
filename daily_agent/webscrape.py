@@ -7,8 +7,6 @@ import requests
 from playwright.sync_api import sync_playwright
 from playwright_stealth import Stealth
 
-from . import config
-
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, "
       "like Gecko) Chrome/124.0.0.0 Safari/537.36")
 NOISE = re.compile(r"<script.*?</script>|<style.*?</style>|<.*?>", flags=re.S)

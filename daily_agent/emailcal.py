@@ -1,7 +1,7 @@
 """Email-to-calendar routing: appointments found in new mail become calendar
 events - always behind an approval (terminal, or a tap on Telegram)."""
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from . import config, notify
 from .calendar import manager as calendar

@@ -87,5 +87,7 @@ def start():
         print("telegram bot: listening for messages")
         from .log import log
         log("bot:", "telegram poller started")
-    else:
+    elif not notify.configured():
         print("(telegram not configured - chat disabled, jobs still ask in terminal)")
+    else:
+        print("(telegram poller already running - chat works, this start changed nothing)")

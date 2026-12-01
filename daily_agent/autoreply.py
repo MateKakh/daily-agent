@@ -1,5 +1,6 @@
-"""Email auto-responder: read new mail, classify, draft from the knowledge
-base, review, then ask before sending - in the terminal or on Telegram."""
+"""Email auto-responder: read new mail, summarize it, check the calendar for
+the date it mentions, draft two replies, and ask before sending - in the
+terminal or on Telegram."""
 import json
 import os
 import subprocess
