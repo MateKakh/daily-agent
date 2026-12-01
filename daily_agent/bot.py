@@ -53,18 +53,19 @@ def _chunks(text):
 
 
 def handle_message(message):
+    from .log import log
     chat_id = str(message["chat"]["id"])
+    text = (message.get("text") or "").strip() or "(no text: voice/photo/sticker)"
     if chat_id != (os.getenv("TELEGRAM_CHAT_ID") or ""):
+        log("bot message:", text[:80], f"- IGNORED, chat {chat_id} is not the owner")
         return  # not your chat - never let anyone else reach your accounts
-    text = (message.get("text") or "").strip()
-    if not text:
+    log("bot message:", text[:120])
+    if not message.get("text") or not text:
+        notify.send("I can only read text messages here - please type it out.")
         return
     if text.startswith("/start"):
         notify.send(WELCOME)
         return
-
-    from .log import log
-    log("bot message:", text[:120])
     try:
         notify._api("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     except Exception:

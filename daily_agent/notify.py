@@ -132,8 +132,7 @@ def _wait_inline(entry, timeout_minutes):
     deadline = time.time() + timeout_minutes * 60
     while time.time() < deadline and not entry["event"].is_set():
         try:
-            updates = _api("getUpdates", {"timeout": 25, "offset": _offset,
-                                          "allowed_updates": ["callback_query", "message"]})
+            updates = _api("getUpdates", {"timeout": 25, "offset": _offset})
         except Exception:
             time.sleep(3)
             continue
@@ -148,25 +147,32 @@ def _dispatch(update):
     text messages go to the bot's chat handler (its own thread)."""
     global _offset
     _offset = update["update_id"] + 1  # confirmed - telegram never sends it again
-    query = update.get("callback_query")
-    if query:
-        try:
-            _api("answerCallbackQuery", {"callback_query_id": query["id"]})
-        except Exception:
-            pass  # already answered once - fine
-        entry = PENDING.get(query["message"]["message_id"])
-        if entry is not None:
-            entry["result"] = query["data"] if query["data"] in ("pos", "neg") else False
-            entry["event"].set()
-        elif query["data"] in ("pos", "neg", "skip"):
-            # a button on a question whose run died (e.g. the daemon was
-            # restarted mid-ask) - the tap must not vanish silently
-            send("⌛ That request expired - the agent was restarted. It will "
-                 "ask again if the mail still needs an answer.")
-        return
-    message = update.get("message") or update.get("edited_message")
-    if message and MESSAGE_HANDLER:
-        threading.Thread(target=MESSAGE_HANDLER, args=(message,), daemon=True).start()
+    try:
+        query = update.get("callback_query")
+        if query:
+            try:
+                _api("answerCallbackQuery", {"callback_query_id": query["id"]})
+            except Exception:
+                pass  # already answered once - fine
+            # message can be missing for very old button messages (Bot API 7+)
+            message_id = (query.get("message") or {}).get("message_id")
+            entry = PENDING.get(message_id)
+            if entry is not None:
+                entry["result"] = query["data"] if query["data"] in ("pos", "neg") else False
+                entry["event"].set()
+            elif (query.get("data") or "") in ("pos", "neg", "skip"):
+                # a button on a question whose run died (e.g. the daemon was
+                # restarted mid-ask) - the tap must not vanish silently
+                send("⌛ That request expired - the agent was restarted. It will "
+                     "ask again if the mail still needs an answer.")
+            return
+        message = update.get("message") or update.get("edited_message")
+        if message and MESSAGE_HANDLER:
+            threading.Thread(target=MESSAGE_HANDLER, args=(message,), daemon=True).start()
+    except Exception as e:
+        print(f"(poller: skipping a malformed update: {str(e)[:100]})")
+        from .log import log
+        log("poller:", "malformed update skipped:", str(e)[:100])
 
 
 def start_poller():
@@ -183,10 +189,21 @@ def start_poller():
 def _poll_loop():
     while True:
         try:
-            updates = _api("getUpdates", {"timeout": 25, "offset": _offset,
-                                          "allowed_updates": ["callback_query", "message"]})
-        except Exception:
+            # no allowed_updates here ON PURPOSE: mixing getUpdates calls with
+            # different parameter sets makes telegram answer 409 conflicts
+            updates = _api("getUpdates", {"timeout": 25, "offset": _offset})
+        except Exception as e:
+            if "409" in str(e):  # another getUpdates poller is stealing updates
+                print("(poller: 409 conflict - waiting for the other session to expire)")
+                from .log import log
+                log("poller:", "409 conflict - another poller is active")
+                time.sleep(10)  # a killed long-poll lingers server-side: give it time to die
+                continue
             time.sleep(3)  # telegram hiccup or nothing configured - keep breathing
             continue
         for update in updates["result"]:
-            _dispatch(update)
+            try:
+                _dispatch(update)  # one bad update must never kill the poller
+            except Exception as e:
+                print(f"(poller: skipping a bad update: {str(e)[:100]})")
+                time.sleep(0.1)
