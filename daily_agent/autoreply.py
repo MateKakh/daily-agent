@@ -113,14 +113,19 @@ def run_autoreply(headless=False):
             question = (f"Reply to: {mail.subject}\nFrom: {mail.from_addr}\n\n"
                         f"👍 POSITIVE VERSION:\n{positive}\n\n"
                         f"👎 NEGATIVE VERSION:\n{negative}")
+            decision = False  # did the user actually answer?
             if headless:  # daemon: ask on Telegram, give up after the timeout
                 choice = notify.ask(question)
                 if choice is None:
-                    notify.send(f"⌛ Nobody answered for '{mail.subject}' - skipped.")
+                    notify.send(f"⌛ Nobody answered for '{mail.subject}' - "
+                                "will ask again on the next run.")
+                else:
+                    decision = True
             else:        # terminal
                 print(question)
                 answer = input("    Send positive (p), negative (n) or skip (Enter)? ").strip().lower()
                 choice = "pos" if answer == "p" else ("neg" if answer == "n" else False)
+                decision = True
             if choice:
                 draft = positive if choice == "pos" else negative
                 fetcher.send_mail(mail.from_addr, f"Re: {mail.subject}", draft)
@@ -130,7 +135,8 @@ def run_autoreply(headless=False):
                     "(negative version)" if choice == "neg" else "(positive version)")
                 notify.send(f"✅ Reply sent to {mail.from_addr}: Re: {mail.subject}")
             store.add_mail(mail)          # remember content
-            store.mark("replied", mail.uid)  # and never draft twice
+            if decision:  # only a decided mail is done - unanswered ones re-ask next run
+                store.mark("replied", mail.uid)
 
         return f"{len(mails)} mail: {drafted} drafted, {sent} sent, {skipped} skipped"
     finally:
