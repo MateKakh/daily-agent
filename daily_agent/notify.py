@@ -158,6 +158,11 @@ def _dispatch(update):
         if entry is not None:
             entry["result"] = query["data"] if query["data"] in ("pos", "neg") else False
             entry["event"].set()
+        elif query["data"] in ("pos", "neg", "skip"):
+            # a button on a question whose run died (e.g. the daemon was
+            # restarted mid-ask) - the tap must not vanish silently
+            send("⌛ That request expired - the agent was restarted. It will "
+                 "ask again if the mail still needs an answer.")
         return
     message = update.get("message") or update.get("edited_message")
     if message and MESSAGE_HANDLER:

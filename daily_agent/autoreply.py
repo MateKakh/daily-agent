@@ -45,9 +45,12 @@ def chat(system, user):
 
 def should_reply(mail):
     """True if the mail asks a question or requests something."""
-    raw = chat("You classify emails. Reply with JSON only.",
+    raw = chat("You classify emails. A reply IS needed if the mail asks a question, "
+               "invites the user somewhere, asks if they are free/available, or requests "
+               "any action or confirmation. A reply is NOT needed for newsletters, "
+               "notifications, invoices or marketing. Reply with JSON only.",
                f"From: {mail.from_addr}\nSubject: {mail.subject}\n\n{mail.body[:1500]}\n\n"
-               'Does this email need a reply (a question or a request)? '
+               'Does this email need a reply? '
                'JSON only: {"reply": true, "reason": "one sentence"}')
     try:
         return json.loads(raw).get("reply", False)
