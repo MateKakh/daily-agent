@@ -17,7 +17,16 @@ WRITER_PROMPT = """You are an expert at answering emails. Based on the email and
 information, write TWO versions of a reply: a positive one (accepting, confirming, agreeing)
 and a negative one (politely declining). Each version must be professional and under 100
 words. Use only what the known information says - do not invent facts.
-Respond with JSON only: {"positive": "...", "negative": "..."}"""
+End with the last sentence - NO sign-off like "Best regards", "Kind regards", "Sincerely"
+or a name. Respond with JSON only: {"positive": "...", "negative": "..."}"""
+
+SIGN_OFF = re.compile(  # stripped even if the model adds one despite the prompt
+    r"\s*(?:best regards|kind regards|warm regards|regards|sincerely|"
+    r"yours sincerely|yours truly|respectfully|best)[,.!]?\s*(?:\n.*)*$", re.I)
+
+
+def strip_sign_off(text):
+    return SIGN_OFF.sub("", text).rstrip()
 
 REVIEWER_PROMPT = """You review emails before they are sent. Structure the text so it is ready to
 send. Plain text with simple line breaks; keep it under 100 words. Output only
@@ -63,7 +72,7 @@ def draft_reply(mail, store):
         negative = versions.get("negative") or "(no negative version)"
     except json.JSONDecodeError:
         positive, negative = raw, "(no negative version)"
-    return positive.strip(), negative.strip()
+    return strip_sign_off(positive).strip(), strip_sign_off(negative).strip()
 
 
 def run_autoreply(headless=False):

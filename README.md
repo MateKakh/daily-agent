@@ -76,8 +76,8 @@ Works immediately. Connect your real accounts one by one - see **SETUP.md**:
 - Gmail (app password) -> mail, replies
 - Google Calendar (one JSON file, one browser click) -> real events
 - Telegram (bot token + chat id) -> approvals on your phone **and full chat:
-  message the bot and the agent answers with all tools** (`/reset` clears the
-  conversation)
+  message the bot and the agent answers with all tools. Every message starts
+  fresh - no conversation history is kept**
 - OpenRouter (API key) -> cloud model alternative
 
 ## Changing the AI model

@@ -10,18 +10,15 @@ import threading
 from . import notify
 from .agent import core
 
-HISTORY = {}      # chat_id -> the conversation with the agent
-MAX_HISTORY = 12  # local models have a small context - keep only recent turns
 _turn_lock = threading.Lock()  # one answer at a time, no interleaved replies
 _agent = None
 
 WELCOME = (
     "👋 I'm your daily agent - everything works here in chat:\n"
     "email, calendar, memory, reminders, web search, scraping,\n"
-    "deep research and fact-checking. Just ask.\n"
-    "Sensitive actions (like creating calendar events) will ask\n"
-    "for your approval with buttons.\n"
-    "/reset clears the conversation."
+    "deep research and fact-checking. Just ask - every message\n"
+    "starts fresh. Sensitive actions (like creating calendar\n"
+    "events) will ask for your approval with buttons."
 )
 
 
@@ -65,10 +62,6 @@ def handle_message(message):
     if text.startswith("/start"):
         notify.send(WELCOME)
         return
-    if text.startswith("/reset"):
-        HISTORY.pop(chat_id, None)
-        notify.send("🧹 Conversation cleared.")
-        return
 
     from .log import log
     log("bot message:", text[:120])
@@ -78,11 +71,8 @@ def handle_message(message):
         pass  # cosmetic only
     try:
         agent = _agent_or_local()
-        with _turn_lock:  # answer one message at a time
-            messages = HISTORY.setdefault(chat_id, [])
-            messages.append({"role": "user", "content": text})
-            reply, messages = agent.chat(messages)
-            HISTORY[chat_id] = messages[-MAX_HISTORY:]
+        with _turn_lock:  # answer one message at a time; each message is a
+            reply, _ = agent.chat([{"role": "user", "content": text}])  # fresh start
         for chunk in _chunks(reply or "(no answer)"):
             notify.send(chunk, markdown=True)
     except Exception as e:

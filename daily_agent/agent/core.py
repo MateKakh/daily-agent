@@ -74,8 +74,11 @@ Rules:
 - After web_search: give a concrete answer from the snippets. If they are not enough,
   call scrape_website on the most relevant result URL. Never answer vaguely or tell the
   user to go look elsewhere - dig until you have the answer.
-- When the user says "remember that ...", call remember(). Whenever the user asks anything
-  about themselves ("my", "when do I", "what do I like"), call recall() FIRST before answering.
+- When the user says "remember that ...", call remember(). For questions about stored facts or
+  preferences ("what do I like", "what did I tell you"), call recall() FIRST before answering.
+- Free/busy questions ("am I free at...", "do I have anything on Monday") mean the CALENDAR:
+  call get_upcoming_events (with a larger n if the asked day is further ahead) and answer ONLY
+  from what it returns. Never mix in emails or memories for these.
 - When asked to create an appointment, extract date, time and duration from context; if a
   detail is genuinely missing, ask instead of guessing.
 - For reminders use ISO local datetimes (YYYY-MM-DDTHH:MM:SS).
