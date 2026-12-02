@@ -1,7 +1,5 @@
 """Pydantic models: input validation and normalized output shapes."""
 
-from typing import Literal
-
 from pydantic import BaseModel, field_validator
 
 GEORGIAN_LETTERS = r"\u10a0-\u10ff"
