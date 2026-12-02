@@ -18,7 +18,8 @@ GMAIL_ADDRESS=yourgmail@gmail.com
 GMAIL_APP_PASSWORD=abcd efgh ijkl mnop     <- paste it here, spaces are fine
 ```
 
-Check: `agent digest` - it should print "[fetcher] N mails" with your real mail.
+Check: `agent digest` - it should print a digest built from your real mail and
+save it to `daily_agent/data/`.
 
 ## 2. Google Calendar (real events)
 
@@ -86,8 +87,8 @@ the chat id).
 your agent's chat. Send it any message - "what's in my mail", "remember that
 I hate mornings", "research used car prices" - it answers with all its tools,
 and sensitive actions (creating calendar events) arrive as Allow/Deny buttons.
-`/reset` clears the conversation. Only your chat id is answered; anyone else
-who finds the bot gets silence.
+Every message starts fresh - no conversation history is kept between messages.
+Only your chat id is answered; anyone else who finds the bot gets silence.
 
 ## 4. OpenRouter (optional cloud model)
 

@@ -66,8 +66,11 @@ ollama pull nomic-embed-text:latest
 copy .env.example .env      # Windows    (Linux/macOS: cp .env.example .env)
 ```
 
-run .venv/bin/python -m daily_agent help at first
+```bash
+# first run: the command list
+.venv/bin/python -m daily_agent          # Windows: .venv\Scripts\python -m daily_agent
 
+# chat with the agent
 .venv/bin/python -m daily_agent chat
 ```
 
