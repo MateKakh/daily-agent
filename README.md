@@ -136,3 +136,10 @@ leaves your machine - that is the only case where it does.
 **Sharing the project:** use git (`git push`) only. Never share a zip of your
 working folder - it would include `.env` and `daily_agent/data/`, which hold
 your passwords, tokens, mail memory and Google credentials. Git excludes them.
+
+## License
+
+Released under the [Apache License 2.0](LICENSE). You are free to use, modify
+and distribute this project, as long as you keep the license and state what
+you changed.
+
