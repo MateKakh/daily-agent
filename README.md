@@ -103,24 +103,30 @@ model="qwen3.5:9b",  # change this to switch models - any name from `ollama list
 
 ```
 daily_agent/
-├── agent/core.py       the main agent: 14 tools + approval gate
-├── agent/graph.py      morning routine (LangGraph, interruptible)
-├── memory/store.py     the brain: SQLite + embeddings (mails, facts, reminders)
-├── calendar/manager.py Google Calendar, or a local file until connected
-├── email/fetcher.py    Gmail IMAP + SMTP
-├── autoreply.py        email auto-responder (positive/negative drafts)
-├── emailcal.py         email -> calendar router
-├── deepresearch.py     multi-round web research
-├── factcheck.py        hallucination detector
-├── property/           Georgian property registry search (NAPR + my.gov.ge)
-├── webscrape.py        stealth scraper + structurer + describer
-├── analyze.py          website summarizer
-├── engine.py, jobs.py  background scheduler + jobs
-├── bot.py              the telegram chat (runs inside the daemon)
-├── notify.py           Telegram approvals + poller
-├── websearch.py        keyless web search with retry + wikipedia fallback
-├── cli.py, repl.py    commands and chat
-└── log.py              everything the agent does -> data/agent.log
+├── agent/
+│   ├── core.py
+│   └── graph.py
+├── memory/
+│   └── store.py
+├── calendar/
+│   └── manager.py
+├── email/
+│   └── fetcher.py
+├── property/
+├── autoreply.py
+├── emailcal.py
+├── deepresearch.py
+├── factcheck.py
+├── webscrape.py
+├── analyze.py
+├── websearch.py
+├── engine.py
+├── jobs.py
+├── bot.py
+├── notify.py
+├── cli.py
+├── repl.py
+└── log.py
 ```
 
 All personal data lives in `daily_agent/data/` (gitignored): your memory
