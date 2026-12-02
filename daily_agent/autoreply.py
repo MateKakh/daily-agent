@@ -117,7 +117,7 @@ def run_autoreply(headless=False):
         return "gmail not configured - see SETUP.md section 1"
     if (lock.exists() and (time.time() - lock.stat().st_mtime) < 2400  # 40 min
             and _lock_held_by_live_process(lock)):
-        return "another autoreply run is already active"  # one poller, ever
+        return "another autoreply run is already active"  # one autoreply run at a time
     lock.write_text(str(os.getpid()))
 
     store = Store()

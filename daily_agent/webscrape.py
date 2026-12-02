@@ -26,7 +26,7 @@ def chat(prompt, system, json_mode=False, max_tokens=1500):
 
 def scraper_agent(url, wait_ms=4000):
     if not url.startswith("http"):
-        url = "https://" + url  # "athome.ge" -> "https://athome.ge"
+        url = "https://" + url  # "example.com" -> "https://example.com"
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True, args=["--disable-blink-features=AutomationControlled"])

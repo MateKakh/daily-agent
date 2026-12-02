@@ -145,7 +145,7 @@ def daemon_start():
     log = open(LOGFILE, "ab")
     flags = (getattr(subprocess, "DETACHED_PROCESS", 0)
              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # georgian/emoji in the log must not crash
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # non-ascii text in the log must not crash
     proc = subprocess.Popen([sys.executable, "-u", "-m", "daily_agent", "daemon", "run"],
                             stdout=log, stderr=log, creationflags=flags, env=env)
     PIDFILE.write_text(str(proc.pid))
@@ -155,7 +155,7 @@ def daemon_start():
 def daemon_status():
     pid = PIDFILE.read_text().strip() if PIDFILE.exists() else None
     alive = False
-    if pid:  # tasklist only lists; taskkill here would kill it
+    if pid:  # tasklist only checks the pid is alive - killing is daemon_stop's job
         result = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True)
         alive = pid in result.stdout.decode()
     print(f"daemon pid: {pid or '-'} ({'RUNNING' if alive else 'not running'})")

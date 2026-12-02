@@ -46,7 +46,7 @@ def fetch_unread(limit=25):
     conn = imaplib.IMAP4_SSL("imap.gmail.com")
     try:
         conn.login(config.GMAIL_ADDRESS, config.GMAIL_APP_PASSWORD)
-        conn.select("INBOX", readonly=True)
+        conn.select("INBOX", readonly=True)  # mails stay unread, so every run re-checks recent mail
         status, data = conn.uid("search", None, "UNSEEN")
         if status != "OK":
             raise RuntimeError(f"IMAP search failed: {status}")
