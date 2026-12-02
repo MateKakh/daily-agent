@@ -104,8 +104,10 @@ class Agent:
 
     # ---- tools ----
     def _fetch_mail(self, args):
-        mails = (fetcher.fetch_simulated() if not config.email_configured()
-                 else fetcher.fetch_unread())
+        if not config.email_configured():
+            return ("Gmail is not configured - tell the user to add GMAIL_ADDRESS and "
+                    "GMAIL_APP_PASSWORD to .env (see SETUP.md section 1).")
+        mails = fetcher.fetch_unread()
         added = sum(1 for m in mails if self.store.add_mail(m))
         return (f"Fetched {len(mails)} mails, {added} new. Subjects: "
                 + "; ".join(m.subject for m in mails))

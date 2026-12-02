@@ -71,7 +71,9 @@ run .venv/bin/python -m daily_agent help at first
 .venv/bin/python -m daily_agent chat
 ```
 
-Works immediately. Connect your real accounts one by one - see **SETUP.md**:
+Chat, research, web search, scraping and fact-check work immediately with no
+accounts. The mail features (digest, autoreply, route) need Gmail first -
+see **SETUP.md**:
 
 - Gmail (app password) -> mail, replies
 - Google Calendar (one JSON file, one browser click) -> real events

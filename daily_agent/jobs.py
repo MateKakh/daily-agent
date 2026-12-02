@@ -8,9 +8,10 @@ from .memory.store import Store
 
 
 def email_monitor(engine):
+    if not config.email_configured():
+        return "gmail not configured - see SETUP.md section 1"
     # the uid check makes this idempotent - no mail is ever stored twice
-    mails = (fetcher.fetch_simulated() if not config.email_configured()
-             else fetcher.fetch_unread())
+    mails = fetcher.fetch_unread()
     store = Store()
     new = [m for m in mails if not store.exists("mail", m.uid)]
     for mail in new:

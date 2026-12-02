@@ -90,9 +90,10 @@ def route_mail(mail, store, headless):
 
 def run_router(headless=False):
     """Check all new mail for appointments. Idempotent via routed marks."""
+    if not config.email_configured():
+        return "gmail not configured - see SETUP.md section 1"
     store = Store()
-    mails = (fetcher.fetch_simulated() if not config.email_configured()
-             else fetcher.fetch_unread())
+    mails = fetcher.fetch_unread()
     created, skipped = 0, 0
     for mail in mails:
         if store.exists("routed", mail.uid):

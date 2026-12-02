@@ -113,14 +113,15 @@ def run_autoreply(headless=False):
     """The whole flow over unread mail. Sends only after approval - which in
     headless mode (daemon) arrives as a tap on Telegram."""
     lock = config.DATA_DIR / "autoreply.lock"
+    if not config.email_configured():
+        return "gmail not configured - see SETUP.md section 1"
     if (lock.exists() and (time.time() - lock.stat().st_mtime) < 2400  # 40 min
             and _lock_held_by_live_process(lock)):
         return "another autoreply run is already active"  # one poller, ever
     lock.write_text(str(os.getpid()))
 
     store = Store()
-    mails = (fetcher.fetch_simulated() if not config.email_configured()
-             else fetcher.fetch_unread())
+    mails = fetcher.fetch_unread()
     drafted, sent, skipped = 0, 0, 0
 
     try:
@@ -142,11 +143,6 @@ def run_autoreply(headless=False):
                         f"👍 POSITIVE VERSION:\n{positive}\n\n"
                         f"👎 NEGATIVE VERSION:\n{negative}")
             drafted += 1
-            if not config.email_configured():
-                print(f"--- {mail.subject}\n    (gmail not configured - draft only)\n"
-                      f"    POSITIVE: {positive}\n    NEGATIVE: {negative}\n")
-                store.mark("replied", mail.uid)
-                continue
             decision = False  # did the user actually answer?
             if headless:  # daemon: ask on Telegram, give up after the timeout
                 choice = notify.ask(question)

@@ -1,7 +1,7 @@
 # Connecting your accounts
 
-Connect only what you want, in any order. The agent works without any of these,
-so test as you go. Every section ends with a one-line check.
+Connect only what you want. Chat, research, web search, scraping and
+fact-check work without any of these; the mail features need Gmail (section 1). Every section ends with a one-line check.
 
 ## 1. Gmail (real mail + replies)
 

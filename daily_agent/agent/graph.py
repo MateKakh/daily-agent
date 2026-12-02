@@ -53,8 +53,10 @@ class MorningState(TypedDict):
 
 
 def fetch_mail(state):
-    mails = (fetcher.fetch_simulated() if not config.email_configured()
-             else fetcher.fetch_unread())
+    if not config.email_configured():
+        print("gmail not configured - see SETUP.md section 1")
+        return {"mails": []}
+    mails = fetcher.fetch_unread()
     for mail in mails:
         store.add_mail(mail)
     return {"mails": [{"uid": m.uid, "from": m.from_addr, "subject": m.subject,

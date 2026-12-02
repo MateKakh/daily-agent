@@ -82,30 +82,3 @@ def send_mail(to, subject, body):
         smtp.send_message(msg)
     from ..log import log
     log("email sent:", f"{subject} -> {to}")
-
-
-_SEEDS = [
-    ("client@acmecorp.com", "Meeting request: project kickoff Thursday 10am",
-     "Hi,\n\nCould we do the project kickoff this Thursday at 10:00? I have 45 minutes\n"
-     "blocked and the room is available. Please confirm so I can send the invite.\n\n"
-     "Best, Elena Reyes, Acme Corp", "2024-06-10T09:12:00+00:00"),
-    ("newsletter@chosenbooks.com", "Your weekly book picks",
-     "Top picks this week:\n- 'The Timeless Way of Building' - now 30% off\n"
-     "- 'Thinking in Systems' - restocked", "2024-06-10T07:00:00+00:00"),
-    ("hanna@example.com", "Dinner Saturday 19:00 at Vesuvio?",
-     "Hi! Let's finally do that dinner.\n\nSaturday 19:00 at Vesuvio Italian on Maple Street? "
-     "They have a table free\nuntil 14:00 today, after that it's risky.",
-     "2024-06-10T11:40:00+00:00"),
-    ("billing@cloudhost.io", "Invoice #4471 - payment successful",
-     "Your invoice for June (EUR 29.00) was paid successfully. No action needed.",
-     "2024-06-10T03:05:00+00:00"),
-    ("reminder@dentist-care.com", "Dentist appointment reminder",
-     "This is a reminder of your dental check-up on Tuesday, 18 June at 14:30,\n"
-     "Maple Dental Clinic. Reply CANCEL within 24h to change.",
-     "2024-06-09T16:00:00+00:00"),
-]
-
-
-def fetch_simulated():
-    return [Mail(uid=f"sim{i}", from_addr=f, subject=s, body=b, received_at=d)
-            for i, (f, s, b, d) in enumerate(_SEEDS)]
