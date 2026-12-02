@@ -176,6 +176,28 @@ class Agent:
     def _web_search(self, args):
         return json.dumps(web_search(args["query"]), ensure_ascii=False)
 
+    def _property_search(self, args):
+        from ..property.models.schemas import SearchRequest
+        from ..property.services.search_service import SearchService
+        service = SearchService()
+        try:
+            page = service.search_by_name(
+                SearchRequest(first_name=args.get("first_name", ""),
+                              last_name=args["last_name"]),
+                aggregate=True)  # merge up to 5 pages: the full picture in one call
+            return json.dumps(page.model_dump(), ensure_ascii=False)
+        finally:
+            service.close()
+
+    def _property_cadcode(self, args):
+        from ..property.services.search_service import SearchService
+        service = SearchService()
+        try:
+            info = service.lookup_cadastral(args["cadastral_code"])
+            return json.dumps(info.model_dump(), ensure_ascii=False)
+        finally:
+            service.close()
+
     TOOLS = [
         {"type": "function", "function": {
             "name": "fetch_mail", "description": "Fetch unread emails from the inbox into the knowledge base. Call this when the user wants their mail or a fresh daily digest.",
@@ -235,6 +257,21 @@ class Agent:
                 "query": {"type": "string"}}, "required": ["query"]}},
         },
         {"type": "function", "function": {
+            "name": "search_property_by_name",
+            "description": "Search the official Georgian public-registry (NAPR) applications by owner name. Returns registration applications matching the person. Use when the user asks about property in Georgia, who owns what, or real-estate applications. The results carry disclaimers - repeat them to the user.",
+            "parameters": {"type": "object", "properties": {
+                "first_name": {"type": "string", "description": "optional, empty for surname-only"},
+                "last_name": {"type": "string", "description": "Georgian or Latin letters"}},
+                "required": ["last_name"]}},
+        },
+        {"type": "function", "function": {
+            "name": "lookup_cadastral",
+            "description": "Look up a Georgian cadastral code (format NN.NN.NN.NNN, e.g. 69.04.71.558) at my.gov.ge: returns the address and the current owners. Use when the user gives a cadastral code or asks who owns a specific parcel.",
+            "parameters": {"type": "object", "properties": {
+                "cadastral_code": {"type": "string"}},
+                "required": ["cadastral_code"]}},
+        },
+        {"type": "function", "function": {
             "name": "scrape_website",
             "description": "Scrape any website: fetches the page, extracts structured JSON of its contents, and returns a natural-language description. Use when the user gives a URL to analyze or asks to scrape a site.",
             "parameters": {"type": "object", "properties": {
@@ -284,6 +321,8 @@ class Agent:
             "add_reminder": self._add_reminder,
             "check_reminders": self._check_reminders,
             "web_search": self._web_search,
+            "search_property_by_name": self._property_search,
+            "lookup_cadastral": self._property_cadcode,
             "scrape_website": self._scrape_website,
             "analyze_website": self._analyze_website,
             "deep_research": self._deep_research,

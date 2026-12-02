@@ -9,7 +9,7 @@ models; your data never touches a third party.
 
 | Command | What happens |
 |---|---|
-| `agent chat` | talk to the main agent (14 tools: mail, calendar, memory, reminders, web, research, factcheck) |
+| `agent chat` | talk to the main agent (16 tools: mail, calendar, memory, reminders, web, research, factcheck, Georgian property search) |
 | `agent digest` | morning routine: fetch mail -> classify -> propose events -> you approve -> digest file |
 | `agent autoreply` | for each new mail: summary + calendar availability + positive/negative drafts on Telegram, you pick |
 | `agent route` | checks new mail for appointments, proposes calendar events |
@@ -18,6 +18,7 @@ models; your data never touches a third party.
 | `agent research <topic>` | multi-round web research with a sourced report |
 | `agent factcheck` | paste AI text, get a hallucination report |
 | `agent knowledge <file>` | add a text file to the knowledge base |
+| `agent property <name>` | search the Georgian property registry by owner name (official NAPR + my.gov.ge) |
 | `agent telegram` | connect your Telegram (approvals arrive on your phone) |
 | `agent daemon start/stop/status` | the background engine that runs everything on a schedule |
 | `agent runs [--failed]` | job history |
@@ -111,6 +112,7 @@ daily_agent/
 ├── emailcal.py         email -> calendar router
 ├── deepresearch.py     multi-round web research
 ├── factcheck.py        hallucination detector
+├── property/           Georgian property registry search (NAPR + my.gov.ge)
 ├── webscrape.py        stealth scraper + structurer + describer
 ├── analyze.py          website summarizer
 ├── engine.py, jobs.py  background scheduler + jobs
