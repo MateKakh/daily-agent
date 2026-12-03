@@ -138,26 +138,42 @@ PIDFILE = config.DATA_DIR / "daemon.pid"
 LOGFILE = config.DATA_DIR / "daemon.log"
 
 
+def _pid_alive(pid):
+    """True if a process with this pid exists. Works on Windows and Linux/macOS."""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"],
+                             capture_output=True, timeout=10).stdout.decode()
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)  # signal 0 checks existence, sends nothing
+        return True
+    except PermissionError:
+        return True  # exists, just owned by another user
+    except OSError:
+        return False
+
+
 def daemon_start():
     if PIDFILE.exists():
         print(f"daemon seems to be running (pidfile {PIDFILE}); 'daemon stop' first")
         return
     log = open(LOGFILE, "ab")
-    flags = (getattr(subprocess, "DETACHED_PROCESS", 0)
-             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    cmd = [sys.executable, "-u", "-m", "daily_agent", "daemon", "run"]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # non-ascii text in the log must not crash
-    proc = subprocess.Popen([sys.executable, "-u", "-m", "daily_agent", "daemon", "run"],
-                            stdout=log, stderr=log, creationflags=flags, env=env)
+    if os.name == "nt":
+        flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        proc = subprocess.Popen(cmd, stdout=log, stderr=log,
+                                creationflags=flags, env=env)
+    else:  # linux / macos: detach from the terminal or closing it would kill the daemon
+        proc = subprocess.Popen(cmd, stdout=log, stderr=log,
+                                start_new_session=True, env=env)
     PIDFILE.write_text(str(proc.pid))
     print(f"daemon started, pid {proc.pid}, log: {LOGFILE}")
 
 
 def daemon_status():
     pid = PIDFILE.read_text().strip() if PIDFILE.exists() else None
-    alive = False
-    if pid:  # tasklist only checks the pid is alive - killing is daemon_stop's job
-        result = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True)
-        alive = pid in result.stdout.decode()
+    alive = _pid_alive(int(pid)) if pid else False
     print(f"daemon pid: {pid or '-'} ({'RUNNING' if alive else 'not running'})")
 
     engine = Engine()
@@ -176,8 +192,15 @@ def daemon_stop():
     if not PIDFILE.exists():
         print("daemon is not running")
         return
-    pid = PIDFILE.read_text().strip()
-    subprocess.run(["taskkill", "/PID", pid, "/T", "/F"], capture_output=True)
+    pid = int(PIDFILE.read_text().strip())
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    else:  # linux / macos
+        import signal
+        try:
+            os.kill(pid, signal.SIGTERM)  # ask it to exit; SIGKILL is rarely needed
+        except OSError:
+            pass  # already gone
     PIDFILE.unlink()
     print(f"daemon stopped (pid {pid})")
 

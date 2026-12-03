@@ -57,7 +57,8 @@ python -m venv .venv
 # or on Linux/macOS:  .venv/bin/pip install -r requirements.txt
 
 # 3. the browser for scraping
-.venv\Scripts\playwright install chromium
+.venv\Scripts\playwright install chromium   # Linux/macOS: .venv/bin/playwright install chromium
+# on Linux, if chromium fails to start: playwright install --with-deps chromium
 
 # 4. the local AI models, that I built this agent on(one-time, ~7 GB download)
 ollama pull qwen3.5:9b
