@@ -5,6 +5,9 @@ Google Calendar, remembers your facts, researches the web - with **your
 approval** before anything leaves your machine. Runs on your own PC with local
 models; your data never touches a third party.
 
+**New here? [GET-STARTED.md](GET-STARTED.md) takes you from zero to chatting
+with your own agent on Telegram in about 15 minutes.**
+
 ## What it does
 
 | Command | What happens |
