@@ -1,8 +1,10 @@
 """The main agent: chat loop with tool calling via local Ollama."""
 import json
 import os
+import re
 from datetime import datetime
 
+import requests
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -46,6 +48,28 @@ def openrouter_client():
     if not api_key or not api_key.startswith("sk-"):
         raise RuntimeError("Add a valid OPENROUTER_API_KEY to .env (it starts with 'sk-')")
     return OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
+
+
+OLLAMA_BASE = "http://localhost:11434"
+_THINK = re.compile(r"<think.*?</think\s*>", flags=re.S)  # some models leak their reasoning
+
+
+def ollama_agent_chat(model, messages, tools):
+    """The local model via Ollama's native API. The OpenAI-compatible endpoint
+    cannot set num_ctx, so long conversations overflow its small default - only
+    the native one lets us raise the window (the sub-agents do the same)."""
+    r = requests.post(f"{OLLAMA_BASE}/api/chat", timeout=300, json={
+        "model": model, "messages": messages, "tools": tools,
+        "think": False,  # without this thinking models reason instead of answering
+        "stream": False, "options": {"num_ctx": 16_384}})
+    r.raise_for_status()
+    msg = r.json()["message"]
+    out = {"role": "assistant", "content": _THINK.sub("", msg.get("content") or "")}
+    if msg.get("tool_calls"):  # arguments arrive as a dict - the chat loop handles that
+        out["tool_calls"] = [{"id": c.get("id"), "function": c["function"]}
+                             for c in msg["tool_calls"]]
+    return out
+
 
 approve_hook = None  # the telegram bot sets this: fn(question) -> True/False.
                      # Without it, sensitive actions are approved in the terminal.
@@ -92,15 +116,12 @@ class Agent:
     def __init__(self, store: Store | None = None, provider: str | None = None):
         self.store = store or Store()
         provider = provider or os.getenv("PROVIDER", "local")
-        if provider == "cloud":  # alternative: OpenRouter instead of Ollama
+        self.cloud = provider == "cloud"
+        if self.cloud:  # alternative: OpenRouter instead of Ollama
             self.client = openrouter_client()
             self.model = CLOUD_MODEL
-            self.extra = {}
         else:  # default: local and private
-            self.client = OpenAI(base_url="http://localhost:11434/v1",
-                                 api_key=os.getenv("API_KEY", "ollama"))
             self.model = "qwen3.5:9b"  # change this to switch models - any name from `ollama list`
-            self.extra = {"reasoning_effort": "none"}  # without this thinking models stall
 
     # ---- tools ----
     def _fetch_mail(self, args):
@@ -349,11 +370,11 @@ class Agent:
 
     # ---- chat loop ----
     def _complete(self, messages):
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages, tools=self.TOOLS,
-            **self.extra)
-        return response.choices[0].message.model_dump()
+        if self.cloud:
+            response = self.client.chat.completions.create(
+                model=self.model, messages=messages, tools=self.TOOLS)
+            return response.choices[0].message.model_dump()
+        return ollama_agent_chat(self.model, messages, self.TOOLS)
 
     def chat(self, messages, max_rounds=5):
         messages = list(messages)
